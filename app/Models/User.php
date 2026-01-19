@@ -2,54 +2,25 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use App\Models\Micropost;
 
-class User extends Authenticatable // implements MustVerifyEmail
+class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
+    protected $fillable = ['name', 'email', 'password'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
-
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
-
-    /**
-     * Get the user's initials
-     */
     public function initials(): string
     {
         return Str::of($this->name)
@@ -58,98 +29,95 @@ class User extends Authenticatable // implements MustVerifyEmail
             ->implode('');
     }
 
-        /**
-     * このユーザーが所有する投稿。（Micropostモデルとの関係を定義）
-     */
     public function microposts()
     {
         return $this->hasMany(Micropost::class);
     }
 
-        /**
-     * このユーザーに関係するモデルの件数をロードする。
-     */
     public function loadRelationshipCounts()
     {
-        $this->loadCount('microposts', 'followings', 'followers');
+        $this->loadCount('microposts', 'followings', 'followers', 'favorites');
     }
 
-    /**
-     * このユーザーがフォロー中のユーザー。（Userモデルとの関係を定義）
-     */
     public function followings()
     {
         return $this->belongsToMany(User::class, 'user_follow', 'user_id', 'follow_id')->withTimestamps();
     }
 
-    /**
-     * このユーザーをフォロー中のユーザー。（Userモデルとの関係を定義）
-     */
     public function followers()
     {
         return $this->belongsToMany(User::class, 'user_follow', 'follow_id', 'user_id')->withTimestamps();
     }
 
-    /**
-     * $userIdで指定されたユーザーをフォローする。
-     *
-     * @param  int  $userId
-     * @return bool
-     */
-    public function follow(int $userId)
+    public function follow(int $userId): bool
     {
         $exist = $this->is_following($userId);
-        $its_me = $this->id == $userId;
+        $its_me = $this->id === $userId;
 
         if ($exist || $its_me) {
             return false;
-        } else {
-            $this->followings()->attach($userId);
-            return true;
         }
+
+        $this->followings()->attach($userId);
+        return true;
     }
 
-    /**
-     * $userIdで指定されたユーザーをアンフォローする。
-     *
-     * @param  int $usereId
-     * @return bool
-     */
-    public function unfollow(int $userId)
+    public function unfollow(int $userId): bool
     {
         $exist = $this->is_following($userId);
-        $its_me = $this->id == $userId;
+        $its_me = $this->id === $userId;
 
         if ($exist && !$its_me) {
             $this->followings()->detach($userId);
             return true;
-        } else {
-            return false;
         }
+
+        return false;
     }
 
-    /**
-     * 指定された$userIdのユーザーをこのユーザーがフォロー中であるか調べる。フォロー中ならtrueを返す。
-     *
-     * @param  int $userId
-     * @return bool
-     */
-    public function is_following(int $userId)
+    public function is_following(int $userId): bool
     {
         return $this->followings()->where('follow_id', $userId)->exists();
     }
 
-    /**
-     * このユーザーとフォロー中ユーザーの投稿に絞り込む。
-     */
-    public function feed_microposts()
+    public function feedMicroposts()
     {
-        // このユーザーがフォロー中のユーザーのidを取得して配列にする
         $userIds = $this->followings()->pluck('users.id')->toArray();
-        // このユーザーのidもその配列に追加
         $userIds[] = $this->id;
-        // それらのユーザーが所有する投稿に絞り込む
+
         return Micropost::whereIn('user_id', $userIds);
     }
 
+    // お気に入り機能
+    public function favorites()
+    {
+        return $this->belongsToMany(Micropost::class, 'favorites')->withTimestamps();
+    }
+
+    public function favorite(int $micropostId): bool
+    {
+        if ($this->is_favoriting($micropostId)) {
+            return false;
+        }
+
+        $this->favorites()->attach($micropostId);
+        return true;
+    }
+
+    public function unfavorite(int $micropostId): bool
+    {
+        if ($this->is_favoriting($micropostId)) {
+            $this->favorites()->detach($micropostId);
+            return true;
+        }
+
+        return false;
+    }
+
+    public function is_favoriting($micropost): bool
+    {
+        $micropostId = is_int($micropost) ? $micropost : $micropost->id;
+
+        return $this->favorites()->where('micropost_id', $micropostId)->exists();
+    }
 }

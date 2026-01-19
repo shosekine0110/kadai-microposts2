@@ -1,13 +1,18 @@
-@if (Auth::id() == $user->id)
-    <div class="mt-4">
-        <form method="POST" action="{{ route('microposts.store') }}">
-            @csrf
+@if (Auth::check())
+    <form action="{{ route('microposts.store') }}" method="POST" class="space-y-4">
+        @csrf
 
-            <div class="form-control mt-4">
-                <textarea rows="2" name="content" class="input input-bordered w-full"></textarea>
-            </div>
+        <div>
+            <textarea name="content" rows="3" class="w-full border rounded p-3" placeholder="いまどうしてる？">{{ old('content') }}</textarea>
+            @error('content')
+                <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+            @enderror
+        </div>
 
-            <button type="submit" class="btn btn-soft btn-primary btn-block">Post</button>
-        </form>
-    </div>
+        <div>
+            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded">
+                投稿する
+            </button>
+        </div>
+    </form>
 @endif

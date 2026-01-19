@@ -9,7 +9,9 @@
         <div class="sm:col-span-2 mt-4">
             {{-- タブ --}}
             @include('users.navtabs')
+
             <div class="mt-4">
+                <h2 class="text-lg font-semibold mb-2">{{ $user->name }} さんのフォロワー</h2>
                 {{-- ユーザー一覧 --}}
                 @include('users.users')
             </div>
